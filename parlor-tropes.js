@@ -31,6 +31,44 @@
   document.querySelectorAll('.date strong').forEach(heading => showTitle(heading, [...heading.childNodes].map(node => node.nodeName === 'BR' ? ' ' : node.textContent).join('')));
   window.addEventListener('resize', fitTitles);
   if (document.fonts) document.fonts.ready.then(fitTitles);
+  // Restore the last published cards synchronously on return visits.
+  // Keep storage optional: blocked or full storage must never prevent live updates.
+  const cachePrefix = 'weenki:parlor:v1:' + endpoint + ':';
+  function applyConfig(key, config) {
+    const clues = document.querySelector(`.date[href="${key}/"] .date-tropes`);
+    if (!clues) return;
+    const cardTeaser = document.querySelector(`.date[href="${key}/"] > em`);
+    const profile = config.profile;
+    if (cardTeaser && profile && profile.teaser !== undefined && profile.teaser !== null) {
+      cardTeaser.textContent = String(profile.teaser);
+    }
+    const name = config.archetype;
+    if (name) {
+      const card = document.querySelector(`.date[href="${key}/"]`);
+      const heading = card && card.querySelector('strong');
+      if (heading) showTitle(heading, name);
+      const option = document.querySelector(`#letter-appointment option[data-resident-key="${key}"]`);
+      if (option) {
+        option.textContent = name;
+        option.value = name;
+      }
+    }
+    const source = config.reveal && config.reveal.tropes;
+    if (!Array.isArray(source)) return;
+    const tropes = source.flatMap(trope => String(trope || '').split(/\r?\n|\\n|,/))
+      .map(trope => trope.trim()).filter(Boolean).slice(0, 3);
+    clues.replaceChildren(...tropes.map(trope => {
+      const span = document.createElement('span');
+      span.textContent = trope;
+      return span;
+    }));
+  }
+  keys.forEach(key => {
+    try {
+      const config = JSON.parse(localStorage.getItem(cachePrefix + key));
+      if (config && typeof config === 'object') applyConfig(key, config);
+    } catch (_) {}
+  });
   function refresh() {
     keys.forEach(key => {
       if (pending.has(key)) return;
@@ -50,31 +88,8 @@
       window[callback] = payload => {
         try {
           if (!payload || !payload.success || !payload.config) return;
-          const cardTeaser = document.querySelector(`.date[href="${key}/"] > em`);
-          const profile = payload.config.profile;
-          if (cardTeaser && profile && profile.teaser !== undefined && profile.teaser !== null) {
-            cardTeaser.textContent = String(profile.teaser);
-          }
-          const name = payload.config.archetype;
-          if (name) {
-            const card = document.querySelector(`.date[href="${key}/"]`);
-            const heading = card && card.querySelector('strong');
-            if (heading) showTitle(heading, name);
-            const option = document.querySelector(`#letter-appointment option[data-resident-key="${key}"]`);
-            if (option) {
-              option.textContent = name;
-              option.value = name;
-            }
-          }
-          const source = payload.config.reveal && payload.config.reveal.tropes;
-          if (!Array.isArray(source)) return;
-          const tropes = source.flatMap(trope => String(trope || '').split(/\r?\n|\\n|,/))
-            .map(trope => trope.trim()).filter(Boolean).slice(0, 3);
-          clues.replaceChildren(...tropes.map(trope => {
-            const span = document.createElement('span');
-            span.textContent = trope;
-            return span;
-          }));
+          applyConfig(key, payload.config);
+          try { localStorage.setItem(cachePrefix + key, JSON.stringify(payload.config)); } catch (_) {}
         } finally { cleanup(); }
       };
       script.onerror = cleanup;
