@@ -32,7 +32,7 @@
     const wrapBounds = layoutWrap.getBoundingClientRect();
     const tagBounds = layoutTag.getBoundingClientRect();
     const clearance = Math.ceil(Math.max(0, tagBounds.bottom - wrapBounds.bottom) + 28);
-    if (layoutWrap.style.marginBottom !== clearance + 'px') layoutWrap.style.marginBottom = clearance + 'px';
+    if (layoutWrap.style.marginBottom !== clearance + 'px') layoutWrap.style.setProperty('margin-bottom', clearance + 'px', 'important');
   }
   function queueDossierLayout() {
     if (!layoutFrame) layoutFrame = requestAnimationFrame(reserveDossierSpace);
