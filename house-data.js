@@ -173,8 +173,18 @@
 
     document.title = `${config.archetype || 'Blind Date'} · Blind Date With a Book`;
     document.documentElement.dataset.houseConfig = 'loaded';
+    document.getElementById('house-loading')?.remove();
     queueDossierLayout();
   }
+
+  const cacheKey = 'weenki:apartment:v1:' + ENDPOINT + ':' + key;
+  try {
+    const saved = JSON.parse(localStorage.getItem(cacheKey));
+    if (saved && saved.config) {
+      window.currentHouseRound = saved.round || null;
+      applyConfig(saved.config);
+    }
+  } catch (_) {}
 
   let refreshInFlight = false;
 
@@ -185,27 +195,42 @@
     const callback = '__weenkiHouseConfig_' + key.replace(/[^a-z0-9]/gi, '_') + '_' + Date.now();
     const script = document.createElement('script');
 
+    let timeout;
+    function cleanup() {
+      clearTimeout(timeout);
+      refreshInFlight = false;
+      window[callback] = () => {};
+      script.remove();
+    }
+    function failed() {
+      const status = document.getElementById('house-loading');
+      if (status) {
+        status.textContent = 'The current appointment is taking longer to arrive. ';
+        const retry = document.createElement('a');
+        retry.href = window.location.href;
+        retry.textContent = 'Try again';
+        status.appendChild(retry);
+      }
+      cleanup();
+    }
+    timeout = setTimeout(failed, 15000);
     window[callback] = payload => {
       try {
         if (payload && payload.success && payload.config) {
           window.currentHouseRound = payload.round || null;
           applyConfig(payload.config);
+          if (document.documentElement.dataset.houseConfig === 'loaded') {
+            try { localStorage.setItem(cacheKey, JSON.stringify(payload)); } catch (_) {}
+          }
         } else {
-          console.warn('The House returned no published config; using the baked-in fallback.');
+          failed();
         }
       } finally {
-        refreshInFlight = false;
-        delete window[callback];
-        script.remove();
+        cleanup();
       }
     };
 
-    script.onerror = () => {
-      refreshInFlight = false;
-      console.warn('The House records could not be reached; using the baked-in fallback.');
-      delete window[callback];
-      script.remove();
-    };
+    script.onerror = failed;
 
     script.src =
       ENDPOINT +

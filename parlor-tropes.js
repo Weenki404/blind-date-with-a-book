@@ -53,6 +53,8 @@
         option.value = name;
       }
     }
+    const card = document.querySelector(`.date[href="${key}/"]`);
+    if (card) card.dataset.published = 'ready';
     const source = config.reveal && config.reveal.tropes;
     if (!Array.isArray(source)) return;
     const tropes = source.flatMap(trope => String(trope || '').split(/\r?\n|\\n|,/))
