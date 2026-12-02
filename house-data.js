@@ -12,6 +12,47 @@
   const key = parts[parts.length - 1] || '';
   if (!VALID_KEYS.has(key)) return;
 
+  // Reserve space for the full dossier, including longer published profiles.
+  // Keep the artwork, card styling, hover treatments and contents unchanged.
+  const layoutStyle = document.createElement('style');
+  layoutStyle.textContent = `
+    .parcel > .artifact-wrap { flex-shrink: 0 !important; }
+    .experience:not(.opened) > .reveal { position: absolute !important; margin-top: 0 !important; }
+    .experience.opened > .parcel { position: absolute !important; top: 0; }
+    .experience.opened > .reveal { position: relative !important; inset: auto !important; margin-top: 0 !important; }
+  `;
+  document.head.appendChild(layoutStyle);
+  const layoutExperience = document.getElementById('experience');
+  const layoutWrap = document.querySelector('.artifact-wrap');
+  const layoutTag = document.querySelector('.artifact-wrap .gift-tag');
+  let layoutFrame = 0;
+  function reserveDossierSpace() {
+    layoutFrame = 0;
+    if (!layoutWrap || !layoutTag || layoutExperience?.classList.contains('opened') || layoutExperience?.classList.contains('opening')) return;
+    const wrapBounds = layoutWrap.getBoundingClientRect();
+    const tagBounds = layoutTag.getBoundingClientRect();
+    const clearance = Math.ceil(Math.max(0, tagBounds.bottom - wrapBounds.bottom) + 28);
+    if (layoutWrap.style.marginBottom !== clearance + 'px') layoutWrap.style.marginBottom = clearance + 'px';
+  }
+  function queueDossierLayout() {
+    if (!layoutFrame) layoutFrame = requestAnimationFrame(reserveDossierSpace);
+  }
+  if (layoutWrap && layoutTag) {
+    if ('ResizeObserver' in window) {
+      const layoutObserver = new ResizeObserver(queueDossierLayout);
+      layoutObserver.observe(layoutWrap);
+      layoutObserver.observe(layoutTag);
+    }
+    if (layoutExperience && 'MutationObserver' in window) {
+      new MutationObserver(queueDossierLayout).observe(layoutExperience, { attributes: true, attributeFilter: ['class'] });
+    }
+    document.querySelector('.artifact-image')?.addEventListener('load', queueDossierLayout);
+    window.addEventListener('resize', queueDossierLayout);
+    if (document.fonts) document.fonts.ready.then(queueDossierLayout);
+    queueDossierLayout();
+  }
+
+
   function setText(selector, value) {
     const el = document.querySelector(selector);
     if (el && value !== undefined && value !== null) el.textContent = value;
@@ -132,6 +173,7 @@
 
     document.title = `${config.archetype || 'Blind Date'} · Blind Date With a Book`;
     document.documentElement.dataset.houseConfig = 'loaded';
+    queueDossierLayout();
   }
 
   let refreshInFlight = false;

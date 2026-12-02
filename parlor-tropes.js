@@ -50,6 +50,11 @@
       window[callback] = payload => {
         try {
           if (!payload || !payload.success || !payload.config) return;
+          const cardTeaser = document.querySelector(`.date[href="${key}/"] > em`);
+          const profile = payload.config.profile;
+          if (cardTeaser && profile && profile.teaser !== undefined && profile.teaser !== null) {
+            cardTeaser.textContent = String(profile.teaser);
+          }
           const name = payload.config.archetype;
           if (name) {
             const card = document.querySelector(`.date[href="${key}/"]`);
